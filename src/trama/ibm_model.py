@@ -147,7 +147,8 @@ def build_dataset(rel: pd.DataFrame, windows: list[tuple], cfg: dict) -> pd.Data
 
 # --------------------------------------------------------------------------- modelo
 
-def train_lgbm(train: pd.DataFrame, val: pd.DataFrame, features: list[str], seed: int):
+def train_lgbm(train: pd.DataFrame, val: pd.DataFrame, features: list[str], seed: int,
+               n_estimators: int = 2000, learning_rate: float = 0.03, n_jobs: int = -1):
     import lightgbm as lgb
 
     # OJO (error corregido): antes LightGBM vigilaba también 'binary_logloss', que se agrega por
@@ -156,7 +157,7 @@ def train_lgbm(train: pd.DataFrame, val: pd.DataFrame, features: list[str], seed
     # es average_precision, que mide lo que importa: ordenar bien a las cuentas de lavado.
     pos = train["label"].sum()
     model = lgb.LGBMClassifier(
-        n_estimators=2000, learning_rate=0.03, num_leaves=31, min_child_samples=50,
+        n_estimators=n_estimators, learning_rate=learning_rate, num_leaves=31, n_jobs=n_jobs, min_child_samples=50,
         subsample=0.8, subsample_freq=1, colsample_bytree=0.8, metric="average_precision",
         scale_pos_weight=(len(train) - pos) / max(pos, 1), random_state=seed, verbose=-1)
     model.fit(train[features], train["label"], eval_set=[(val[features], val["label"])],
