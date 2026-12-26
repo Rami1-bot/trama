@@ -1,0 +1,17 @@
+/* Estilos mínimos. TODO (Fase 5): migrar a Tailwind + shadcn/ui. */
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; color: #1b2a4a; background: #fafbfc; }
+main { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem; }
+a { color: #1b4a8a; }
+.topbar { display: flex; justify-content: space-between; padding: 1rem 1.25rem; background: #1b2a4a; }
+.topbar a { color: #fff; text-decoration: none; font-weight: 600; margin-left: 1rem; }
+.hero h1 { font-size: 2.4rem; margin-bottom: .5rem; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 2rem 0; }
+.kpis div { background: #fff; border: 1px solid #e3e6ec; border-radius: 8px; padding: 1rem; }
+.kpis span { display: block; font-size: .85rem; color: #5b6473; }
+.kpis strong { font-size: 1.6rem; }
+.muted { color: #5b6473; }
+.button { display: inline-block; background: #1b2a4a; color: #fff; padding: .7rem 1.2rem; border-radius: 6px; text-decoration: none; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { text-align: left; padding: .6rem; border-bottom: 1px solid #e3e6ec; font-size: .92rem; }
+th { background: #eef1f6; }

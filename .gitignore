@@ -1,0 +1,24 @@
+# Datos (se regeneran con `make data`; los externos tienen licencia propia)
+data/bronze/*
+data/silver/*
+data/gold/*
+!data/*/.gitkeep
+data/duckdb_tmp/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+mlruns/
+
+# Node / Next.js
+web/node_modules/
+web/.next/
+web/.env.local
+
+# Secretos
+.env
+kaggle.json

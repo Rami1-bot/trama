@@ -1,0 +1,22 @@
+# Perfil de país: México (Guadalajara como zona de ejemplo).
+name: México
+faker_locale: es_MX
+currency: MXN
+phone:
+  prefix: "+52"
+  pattern: "33########"
+id_document:
+  name: CURP
+  digits: 10
+amount:
+  median: 18000
+  sigma: 0.7
+  term_months: [6, 12, 18, 24]
+districts:
+  - { name: Guadalajara Centro, lat: 20.6767, lon: -103.3475 }
+  - { name: Zapopan,            lat: 20.7214, lon: -103.3918 }
+  - { name: Tlaquepaque,        lat: 20.6409, lon: -103.2933 }
+  - { name: Tonalá,             lat: 20.6248, lon: -103.2346 }
+  - { name: Tlajomulco,         lat: 20.4736, lon: -103.4436 }
+  - { name: El Salto,           lat: 20.5193, lon: -103.1820 }
+street_types: ["Av.", "Calle", "Calz.", "Priv."]

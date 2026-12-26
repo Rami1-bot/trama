@@ -1,0 +1,22 @@
+# Perfil de país: Estados Unidos (Houston como zona de ejemplo).
+name: United States
+faker_locale: en_US
+currency: USD
+phone:
+  prefix: "+1"
+  pattern: "713#######"
+id_document:
+  name: SSN
+  digits: 9
+amount:
+  median: 3000
+  sigma: 0.8
+  term_months: [6, 12, 24, 36]
+districts:
+  - { name: Downtown,    lat: 29.7604, lon: -95.3698 }
+  - { name: Alief,       lat: 29.6897, lon: -95.5969 }
+  - { name: Gulfton,     lat: 29.7233, lon: -95.4730 }
+  - { name: Pasadena,    lat: 29.6911, lon: -95.2091 }
+  - { name: Greenspoint, lat: 29.9433, lon: -95.4152 }
+  - { name: Sharpstown,  lat: 29.7058, lon: -95.5180 }
+street_types: ["St", "Ave", "Blvd", "Dr", "Rd"]

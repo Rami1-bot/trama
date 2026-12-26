@@ -1,0 +1,92 @@
+# Configuración base de TRAMA.
+# Los valores son puntos de partida: se ajustan con barridos de sensibilidad.
+
+seed: 42
+country: pe            # perfil de país en configs/countries/<country>.yaml
+
+paths:
+  bronze: data/bronze
+  silver: data/silver
+  gold: data/gold
+
+privacy:
+  # Sal para seudonimizar identificadores. En producción, léela de una variable de entorno.
+  hash_salt_env: TRAMA_HASH_SALT
+  hash_salt_default: "trama-demo-salt"
+
+generator:
+  n_applicants: 8000
+  start_date: "2026-01-01"
+  months: 6
+  # Tasa de impago "normal" (no fraudulento) de la población base.
+  # Referencia para Perú: mora de cajas municipales ~5,7 % (SBS, feb-2026).
+  base_default_rate: 0.057
+  # Proporción de vínculos de un anillo de fraude que apuntan a clientes limpios (camuflaje).
+  camouflage_rate: 0.30
+  # Probabilidad de introducir "ruido" de formato (para probar la limpieza).
+  format_noise_rate: 0.25
+
+  patterns:
+    # Fraude: anillos con dispositivo compartido, referencias en círculo y ráfaga de solicitudes.
+    fraud_rings:      { count: 30, size: [4, 8], window_days: 7 }
+    # Fraude reservado para la prueba (NO se usa para entrenar):
+    # domicilio fachada + GPS lejos de la dirección declarada, sin dispositivo compartido.
+    facade_rings:     { count: 8,  size: [4, 6], window_days: 14 }
+    # Inocentes difíciles.
+    families:         { count: 400, size: [2, 5], share_phone_prob: 0.35, share_device_prob: 0.15 }
+    markets:          { count: 8,  size: [20, 45] }
+    shared_guarantors: { count: 150, size: [2, 3] }
+    institutional_phones: { count: 4, size: [50, 90] }
+
+pipeline:
+  fuzzy_address_threshold: 92     # similitud mínima (RapidFuzz) para unir direcciones
+  hub_degree_threshold: 40        # un dato en más solicitudes que esto, en varias zonas, se trata como institucional
+  hub_min_districts: 3
+  hub_weight_factor: 0.05
+  burst_window_days: 7
+  burst_min_apps: 5
+  family_max_size: 5
+  geo_mismatch_km: 10
+  new_identity_days: 60           # teléfono o dispositivo con menos días que esto = identidad reciente
+  leiden_resolution: 1.0
+
+ibm_aml:
+  # Periodo "principal" de cada dataset (según la ficha de IBM). Lo que cae después es casi
+  # todo lavado: se marca como fuera de periodo y se excluye del análisis para evitar fugas.
+  primary_period:
+    HI-Small:  ["2022-09-01", "2022-09-10"]
+    LI-Small:  ["2022-09-01", "2022-09-10"]
+    HI-Medium: ["2022-09-01", "2022-09-16"]
+    LI-Medium: ["2022-09-01", "2022-09-16"]
+    HI-Large:  ["2022-08-01", "2022-11-05"]
+    LI-Large:  ["2022-08-01", "2022-11-05"]
+  split: [0.6, 0.2, 0.2]          # entrenamiento / validación / prueba, en orden de tiempo
+  hub_degree_quantile: 0.999       # cuentas con más contrapartes que este percentil = hub
+  hub_min_degree: 50
+  merchant_quantile: 0.995         # cuentas que recibían de más contrapartes que este percentil = comercio
+  merchant_min_in_degree: 20
+  min_community_size: 3
+  pass_through_ratio: 0.8          # entra ≈ sale (cuenta "puente")
+  motif_window_hours: 24           # ventana para abanicos en ráfaga
+  motif_amount_tolerance: 0.15     # montos "parecidos" = ±15 %
+  motif_min_burst: 3               # desde cuántas contrapartes un abanico es semilla
+  burst_hours: 48
+  # Presupuesto de alertas: cuántas cuentas puede revisar el equipo. Todas las reglas se
+  # comparan con el MISMO presupuesto para que la comparación sea justa.
+  alert_budget_accounts: 2000
+  # El formato de pago (ACH) concentra casi todo el lavado en este generador: es un artefacto.
+  # Por defecto NO se usa en el índice; se reporta aparte.
+  use_payment_format: false
+  model:
+    lookback_days: 3               # historia usada para decidir si una contraparte es "nueva"
+    min_history_days: 2            # una ventana de entrenamiento necesita al menos esta historia
+  scale:                           # motor DuckDB para datasets grandes (HI-Medium, LI-Medium)
+    memory_limit: "6GB"            # tope de RAM; si se llena, DuckDB usa el disco
+    threads: 4
+    step_hours: 12                 # cada cuántas horas empieza una nueva ventana de entrenamiento
+    negative_sample: 0.10          # proporción de cuentas normales que se usan para entrenar
+    min_best_iteration: 10         # si el modelo aprende menos que esto, no se adopta
+
+evaluation:
+  # Cuántos casos puede revisar el equipo de investigación por ciclo (capacidad).
+  top_k_cases: 40

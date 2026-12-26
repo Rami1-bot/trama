@@ -1,0 +1,26 @@
+# Perfil de país: Perú (Trujillo y La Libertad como zona de ejemplo).
+name: Perú
+faker_locale: es_ES          # Faker no tiene es_PE; se usan nombres en español y formatos propios.
+currency: PEN
+phone:
+  prefix: "+51"
+  pattern: "9########"       # celulares de 9 dígitos que empiezan con 9
+id_document:
+  name: DNI
+  digits: 8
+amount:
+  median: 4500               # monto mediano de un microcrédito (PEN)
+  sigma: 0.7                 # dispersión lognormal
+  term_months: [6, 9, 12, 18, 24]
+districts:
+  - { name: Trujillo,           lat: -8.1116, lon: -79.0288 }
+  - { name: La Esperanza,       lat: -8.0778, lon: -79.0436 }
+  - { name: El Porvenir,        lat: -8.0786, lon: -78.9997 }
+  - { name: Florencia de Mora,  lat: -8.0811, lon: -79.0228 }
+  - { name: Víctor Larco,       lat: -8.1347, lon: -79.0472 }
+  - { name: Alto Trujillo,      lat: -8.0587, lon: -78.9884 }
+  - { name: Huanchaco,          lat: -8.0794, lon: -79.1203 }
+  - { name: Moche,              lat: -8.1711, lon: -79.0094 }
+  - { name: Laredo,             lat: -8.0897, lon: -78.9583 }
+  - { name: Salaverry,          lat: -8.2231, lon: -78.9767 }
+street_types: ["Av.", "Jr.", "Calle", "Psje.", "Mz."]
