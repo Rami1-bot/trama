@@ -30,7 +30,7 @@ ga = ["deap>=1.4"]
 # Fase 4: agentes
 agents = ["langgraph>=0.2", "anthropic>=0.30", "pydantic>=2"]
 # Fase 5: API
-api = ["fastapi>=0.110", "uvicorn>=0.29"]
+api = ["fastapi>=0.165", "uvicorn>=0.40"]
 # Datos externos (IBM AML desde Kaggle)
 external = ["kagglehub>=0.3"]
 dev = ["pytest>=8", "ruff>=0.4"]

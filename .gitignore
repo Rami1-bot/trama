@@ -22,3 +22,7 @@ web/.env.local
 # Secretos
 .env
 kaggle.json
+
+# Modelo entrenado (se descarga del Output del notebook 02 de Kaggle)
+models/*
+!models/README.md

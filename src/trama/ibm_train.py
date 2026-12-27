@@ -1,12 +1,19 @@
 """Entrenamiento de TRAMA en Kaggle: ajuste en validación y examen final único.
 
-Protocolo (el mismo de v4, con más capacidad):
+Protocolo (v4 con más capacidad y validación en dos mitades):
   1. HI-Medium · VALIDACIÓN: se comparan configuraciones (más árboles, más cuentas normales).
      Una configuración más grande solo se adopta si supera a la base por más que el margen de
      error. La prueba de HI-Medium ya se usó: aquí no se mira.
   2. LI-Medium · EXAMEN FINAL: con la configuración ya elegida (congelada), se entrena con el
      entrenamiento de LI-Medium, se decide en su validación si el modelo supera a la regla y la
      prueba se mide UNA sola vez.
+
+Validación en dos mitades (corrección de la versión del 26/12/2026): las cuentas de validación se
+reparten al azar en dos mitades. La mitad "parada" solo decide cuándo dejar de agregar árboles;
+la mitad "decisión" solo decide qué configuración gana y si el modelo supera a la regla. Antes,
+una sola validación hacía ambas cosas y la nota del modelo salía inflada (12,8 % en validación
+frente a 7,3 % en la prueba de LI-Medium). El presupuesto de alertas se reparte igual: la mitad
+de decisión usa la mitad del presupuesto, para conservar la misma proporción de alertas.
 """
 
 from __future__ import annotations
@@ -58,12 +65,22 @@ def build_sets(cfg: dict, rel_path: str, max_neg: float, log=print) -> dict:
             f"· {(time.time() - t) / 60:.1f} min")
     train = pd.concat(parts, ignore_index=True)
     val_raw = D.account_features(con, rel_path, bounds["val"][0], bounds["val"][1] + ONE_SEC, cfg)
-    val = to_ranks(val_raw, FEATURES)
+    val = to_ranks(val_raw, FEATURES)          # rangos con TODA la ventana, como en la prueba
     val.index = val_raw.index
+    half = np.random.default_rng(seed).random(len(val)) < 0.5
+    stop_idx, dec_idx = val.index[half], val.index[~half]
     log(f"Entrenamiento: {len(train):,} filas · validación: {len(val):,} cuentas "
-        f"({int(val['label'].sum()):,} con lavado)")
+        f"({int(val['label'].sum()):,} con lavado) → mitad parada {len(stop_idx):,} · "
+        f"mitad decisión {len(dec_idx):,}")
     return {"con": con, "bounds": bounds, "windows": len(wins), "train": train,
-            "val_raw": val_raw, "val": val}
+            "val_raw": val_raw, "val": val,
+            "val_stop": val.loc[stop_idx], "val_dec": val.loc[dec_idx],
+            "val_dec_raw": val_raw.loc[dec_idx]}
+
+
+def dec_budget(cfg: dict) -> int:
+    """Presupuesto para la mitad de decisión: la mitad del presupuesto total."""
+    return max(1, cfg["ibm_aml"]["alert_budget_accounts"] // 2)
 
 
 def subset(train: pd.DataFrame, neg: float) -> pd.DataFrame:
@@ -71,7 +88,8 @@ def subset(train: pd.DataFrame, neg: float) -> pd.DataFrame:
 
 
 def fit(sets: dict, params: dict, features: list[str], seed: int):
-    return M.train_lgbm(subset(sets["train"], params["neg"]), sets["val"], features, seed,
+    # La parada temprana SOLO mira la mitad "parada" de la validación
+    return M.train_lgbm(subset(sets["train"], params["neg"]), sets["val_stop"], features, seed,
                         n_estimators=params["n_estimators"])
 
 
@@ -84,14 +102,14 @@ def score(model, X: pd.DataFrame, features: list[str]) -> pd.Series:
 def choose_config(cfg: dict, sets: dict, candidates: dict = CANDIDATES, log=print) -> dict:
     """Compara configuraciones SOLO en validación. La base es la primera; otra se adopta solo
     si la supera por más que el margen de error (y aprende al menos `min_best_iteration`)."""
-    budget, seed = cfg["ibm_aml"]["alert_budget_accounts"], cfg["seed"]
+    budget, seed = dec_budget(cfg), cfg["seed"]
     min_it = cfg["ibm_aml"]["scale"]["min_best_iteration"]
-    y = sets["val_raw"]["label"]
+    y = sets["val_dec_raw"]["label"]
     rows, models = [], {}
     for name, params in candidates.items():
         t = time.time()
         mdl = fit(sets, params, FEATURES, seed)
-        r = M.precision_at_budget(score(mdl, sets["val"], FEATURES), y, budget)
+        r = M.precision_at_budget(score(mdl, sets["val_dec"], FEATURES), y, budget)
         models[name] = mdl
         rows.append({"configuración": name, **params, "precision_val": r["precision"],
                      "ic95": r["ic95_precision"], "iteraciones": int(mdl.best_iteration_ or 0),
@@ -125,20 +143,22 @@ def final_exam(cfg: dict, size: str, sdir: Path, params: dict, out_dir: Path, lo
               "modelo (solo cuenta)": (fit(sets, params, M.OWN_FEATURES, seed), M.OWN_FEATURES)}
 
     # ---- decisión en validación: ¿el modelo supera a la regla?
-    y_val = sets["val_raw"]["label"]
-    rule_val = M.precision_at_budget(_rule(sets["val_raw"]), y_val, budget)["precision"]
-    margin = V3.min_gain(rule_val, budget)
+    vb = dec_budget(cfg)
+    y_val = sets["val_dec_raw"]["label"]
+    rule_val = M.precision_at_budget(_rule(sets["val_dec_raw"]), y_val, vb)["precision"]
+    margin = V3.min_gain(rule_val, vb)
     decision = {"regla_val": rule_val, "margen": round(margin, 4), "modelos": {}}
     best, best_prec = None, rule_val
     for name, (mdl, feats) in models.items():
-        prec = M.precision_at_budget(score(mdl, sets["val"], feats), y_val, budget)["precision"]
+        prec = M.precision_at_budget(score(mdl, sets["val_dec"], feats), y_val, vb)["precision"]
         it = int(mdl.best_iteration_ or 0)
         ok = it >= p["scale"]["min_best_iteration"] and prec - rule_val > margin
         decision["modelos"][name] = {"precision_val": prec, "iteraciones": it, "supera": bool(ok)}
         if ok and prec > best_prec:
             best, best_prec = name, prec
     decision["oficial"] = best or "regla: más contrapartes nuevas"
-    log(f"\n[validación] regla {rule_val:.1%} · mejora mínima {margin:.1%}")
+    log(f"\n[validación · mitad de decisión, {vb:,} alertas] regla {rule_val:.1%} · "
+        f"mejora mínima {margin:.1%}")
     for name, d in decision["modelos"].items():
         log(f"  {name:<24} {d['precision_val']:.1%} · {d['iteraciones']} iteraciones · "
             + ("SUPERA a la regla" if d["supera"] else "no supera a la regla"))
